@@ -1,5 +1,7 @@
 # leave-a-mark
 
+[![npm](https://img.shields.io/npm/v/leave-a-mark)](https://www.npmjs.com/package/leave-a-mark) [![tests](https://github.com/KanuSaru/leave-a-mark/actions/workflows/tests.yml/badge.svg)](https://github.com/KanuSaru/leave-a-mark/actions/workflows/tests.yml)
+
 A guestbook for personal sites. Visitors leave their name, a link and a message; you read
 each one before it shows up; and you get a **Discord message or an email** the moment
 someone signs.
