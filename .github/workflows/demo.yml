@@ -1,4 +1,4 @@
-# Publishes the demo to GitHub Pages (https://leave-a-mark.erickdonado.com) whenever it or the build
+# Publishes the demo to GitHub Pages (https://guestbook.erickdonado.com) whenever it or the build
 # it loads changes on main, or when you press "Run workflow". The demo loads ../dist/ (and
 # ../examples/), so those are copied next to it and the paths adjusted.
 name: demo

@@ -4,7 +4,7 @@
 
 [English](README.md) · Español
 
-Pruébalo (la demo solo finge enviar): **[leave-a-mark.erickdonado.com](https://leave-a-mark.erickdonado.com)**
+Pruébalo (la demo solo finge enviar): **[guestbook.erickdonado.com](https://guestbook.erickdonado.com)**
 
 Un libro de visitas para sitios personales. Los visitantes dejan su nombre, un enlace y un
 mensaje; tú lees cada uno antes de que aparezca; y te llega un **mensaje de Discord o un
@@ -25,7 +25,7 @@ Tu sitio puede seguir siendo completamente estático (GitHub Pages, Neocities, N
 <script src="https://cdn.jsdelivr.net/npm/leave-a-mark@1/dist/leave-a-mark.js"></script>
 ```
 
-Para verlo sin configurar nada, prueba la demo en [leave-a-mark.erickdonado.com](https://leave-a-mark.erickdonado.com) o abre `demo/index.html`.
+Para verlo sin configurar nada, prueba la demo en [guestbook.erickdonado.com](https://guestbook.erickdonado.com) o abre `demo/index.html`.
 
 ## Configura el worker (una vez, unos 15 minutos)
 

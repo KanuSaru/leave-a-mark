@@ -4,7 +4,7 @@
 
 English · [Español](README.es.md)
 
-Try it (the demo only pretends to send): **[leave-a-mark.erickdonado.com](https://leave-a-mark.erickdonado.com)**
+Try it (the demo only pretends to send): **[guestbook.erickdonado.com](https://guestbook.erickdonado.com)**
 
 A guestbook for personal sites. Visitors leave their name, a link and a message; you read
 each one before it shows up; and you get a **Discord message or an email** the moment
@@ -24,7 +24,7 @@ Your site can stay fully static (GitHub Pages, Neocities, Nekoweb, anything).
 <script src="https://cdn.jsdelivr.net/npm/leave-a-mark@1/dist/leave-a-mark.js"></script>
 ```
 
-To see it without setting anything up, try the demo at [leave-a-mark.erickdonado.com](https://leave-a-mark.erickdonado.com) or open `demo/index.html`.
+To see it without setting anything up, try the demo at [guestbook.erickdonado.com](https://guestbook.erickdonado.com) or open `demo/index.html`.
 
 ## Set up the worker (once, about 15 minutes)
 
