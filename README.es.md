@@ -197,7 +197,7 @@ leave-a-mark {
 ## Trabajar en él
 
 ```bash
-npm test         # el worker contra una base de datos en memoria, y las funciones del widget (Node 22.5 o más reciente)
+npm test         # el worker contra una base de datos en memoria, y el widget como etiqueta y en React en una página de prueba (Node 22.5 o más reciente)
 npm run build    # vuelve a generar dist/leave-a-mark.js (necesita npm install antes)
 ```
 
