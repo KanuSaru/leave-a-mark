@@ -1,0 +1,11 @@
+# Monthly pull requests that keep the GitHub Actions in the workflows up to date.
+# esbuild isn't here on purpose: a new version changes dist/, which has to be rebuilt in the same commit.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

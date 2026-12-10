@@ -2,6 +2,10 @@
 
 [![npm](https://img.shields.io/npm/v/leave-a-mark)](https://www.npmjs.com/package/leave-a-mark) [![tests](https://github.com/KanuSaru/leave-a-mark/actions/workflows/tests.yml/badge.svg)](https://github.com/KanuSaru/leave-a-mark/actions/workflows/tests.yml)
 
+English · [Español](README.es.md)
+
+Try it (the demo only pretends to send): **[leave-a-mark.erickdonado.com](https://leave-a-mark.erickdonado.com)**
+
 A guestbook for personal sites. Visitors leave their name, a link and a message; you read
 each one before it shows up; and you get a **Discord message or an email** the moment
 someone signs.
@@ -20,7 +24,7 @@ Your site can stay fully static (GitHub Pages, Neocities, Nekoweb, anything).
 <script src="https://cdn.jsdelivr.net/npm/leave-a-mark@1/dist/leave-a-mark.js"></script>
 ```
 
-To see it without setting anything up, open `demo/index.html`.
+To see it without setting anything up, try the demo at [leave-a-mark.erickdonado.com](https://leave-a-mark.erickdonado.com) or open `demo/index.html`.
 
 ## Set up the worker (once, about 15 minutes)
 
@@ -179,7 +183,7 @@ leave-a-mark {
 - New messages are never public until you approve them.
 - Each person can sign 3 times an hour. Their IP address is never stored, only a one-way
   fingerprint of it, for that limit.
-- Names are up to 40 characters and messages up to 600. Everything visitors type is shown
+- Names are up to 40 characters, on one line, and messages up to 600. Everything visitors type is shown
   as plain text, never as HTML.
 - The script for the anti-bot check comes from Cloudflare and loads only where the form is shown.
 - With a new address for your site later, add it to `ALLOWED_ORIGINS` and to the Turnstile
