@@ -31,6 +31,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "build": "esbuild src/browser.js --bundle --format=iife --minify --target=es2020 --legal-comments=none --outfile=dist/leave-a-mark.js",
+    "prepublishOnly": "npm test && npm run build && git diff --exit-code -- dist",
     "deploy": "cd worker && npx wrangler deploy"
   },
   "peerDependencies": {
@@ -42,7 +43,7 @@
     }
   },
   "devDependencies": {
-    "esbuild": "^0.24.0"
+    "esbuild": "0.28.2"
   },
   "keywords": [
     "guestbook",

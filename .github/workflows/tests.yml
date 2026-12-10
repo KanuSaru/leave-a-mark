@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
-      - run: npm install --no-audit --no-fund
+          cache: npm
+      - run: npm ci
       - run: npm test
       - run: npm run build  # dist/ must still build from src/
+      - run: git diff --exit-code -- dist  # and match the committed dist/
