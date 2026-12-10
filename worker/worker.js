@@ -68,8 +68,18 @@ function clean(s, max) {
     .replace(/\r\n?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
-    .slice(0, max);
+    .slice(0, max)
+    .trim(); // the cut can land just after a space
 }
+
+/** A name is one line: control characters go, and line breaks and runs of spaces become one space. */
+const cleanName = (s) =>
+  clean(
+    String(s ?? "")
+      .replace(/[\u0000-\u0008\u000E-\u001F\u007F]/g, "")
+      .replace(/[\s\u0085]+/g, " "), // U+0085 is a line break that \s doesn't cover
+    LIMITS.name,
+  );
 
 function cleanWebsite(s) {
   const v = clean(s, LIMITS.website);
@@ -176,7 +186,7 @@ async function sign(request, env, ctx, url, fetcher) {
   // a field people never see; bots tend to fill it in
   if (data.company) return json({ ok: true, pending: true }, 202);
 
-  const name = clean(data.name, LIMITS.name);
+  const name = cleanName(data.name);
   const message = clean(data.message, LIMITS.message);
   const website = cleanWebsite(data.website);
   if (!name || !message) return json({ ok: false, error: "missing" }, 400);

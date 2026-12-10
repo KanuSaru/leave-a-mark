@@ -135,3 +135,19 @@ test("no alerts for spam, and a failing alert doesn't lose the message", async (
   const cookie = await broken.login();
   assert.match(await (await broken.call("/admin", { headers: { cookie } })).text(), /still saved/);
 });
+
+test("a name is one line, whatever is sent", async () => {
+  const { call, sign, login } = setup();
+  assert.equal((await sign({ name: "Ana\n\nNot  a\tname", message: "Line one\nline two", token: "good-token" })).status, 202);
+  const page = await (await call("/admin", { headers: { cookie: await login() } })).text();
+  assert.match(page, /<b>Ana Not a name<\/b>/, "line breaks and runs of spaces in the name become one space");
+  assert.match(page, /Line one\nline two/, "the message keeps its line breaks");
+
+  assert.equal((await sign({ name: " \n\t\u0085 ", message: "x", token: "good-token" }, "5.6.7.8")).status, 400, "a name of only spaces is missing");
+  await sign({ name: "Bo\u0001b \u0085 Lee", message: "x", token: "good-token" }, "5.6.7.8");
+  await sign({ name: "a ".repeat(30), message: "long name", token: "good-token" }, "5.6.7.8");
+  const after = await (await call("/admin", { headers: { cookie: await login() } })).text();
+  assert.match(after, /<b>Bob Lee<\/b>/, "control characters go before spaces are joined");
+  const long = after.match(/<b>(a[ a]*)<\/b>/)[1];
+  assert.ok(long.length <= 40 && !long.endsWith(" "), "the 40-character limit applies after joining, with no space left at the end");
+});

@@ -8,7 +8,27 @@ export interface Entry {
   date: string;
 }
 
-export type Labels = typeof import("./labels.js").LABELS.en;
+/** Every word the widget shows. `count` takes {n} (characters typed) and {max} (the limit). */
+export interface Labels {
+  region: string;
+  name: string;
+  website: string;
+  message: string;
+  count: string;
+  send: string;
+  sending: string;
+  sent: string;
+  missing: string;
+  waitCheck: string;
+  checkFailed: string;
+  tooMany: string;
+  failed: string;
+  messages: string;
+  empty: string;
+  loading: string;
+  unavailable: string;
+  soon: string;
+}
 
 export interface GuestbookOptions {
   /** Address of your worker, e.g. "https://guestbook.you.workers.dev". */
