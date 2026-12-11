@@ -1,55 +1,212 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>leave-a-mark demo</title>
-    <style>
-      body { margin: 0; padding: 2rem 1rem 4rem; font: 16px/1.5 system-ui, sans-serif; background: #f4f1ea; color: #1b1a17; }
-      main { max-width: 34rem; margin: 0 auto; display: grid; gap: 2.5rem; }
-      h1 { margin: 0; font-size: 1.6rem; }
-      h2 { font-size: 1rem; margin: 0 0 0.75rem; }
-      p { margin: 0.25rem 0 0; }
-      .bar { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
-      .bar button { font: inherit; padding: 0.2rem 0.7rem; cursor: pointer; }
-      section { padding: 1.25rem; border: 1px solid #1b1a1733; }
-      .night { background: #0d0d0c; color: #e7e2d6; border-color: #2b2a26;
-        --lm-line: #2b2a26; --lm-muted: #918c81; --lm-accent: #7390ff; --lm-on-ink: #0d0d0c; --lm-field: #131312; }
-      .paper { font-family: Georgia, serif; background: #fffdf7;
-        --lm-ink: #7a2e1d; --lm-accent: #7a2e1d; --lm-on-ink: #fffdf7; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <header>
-        <h1>leave-a-mark</h1>
-        <p>These are in demo mode: sample messages, and the form only pretends to send.</p>
-        <div class="bar">
-          <button type="button" data-lang="en">English</button>
-          <button type="button" data-lang="es">Español</button>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>leave-a-mark: a guestbook for your own site</title>
+<meta name="description" content="A guestbook for your own site: messages wait for your approval, bots are kept out, alerts reach you, and you can reply. Runs free on Cloudflare.">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .kit-stage.book { place-items: stretch; align-content: start; }
+  .kit-stage leave-a-mark { width: 100%; max-width: 30rem; justify-self: center; }
+  #hero-book { --lm-line: #2e2d29; --lm-muted: #8f8a80; --lm-accent: #7390ff; --lm-on-ink: #0f0f0e; --lm-field: #0f0f0e; }
+  .points { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; font-size: 0.9375rem; }
+  .points li { display: grid; grid-template-columns: 1.25rem 1fr; gap: 0.5rem; }
+  .points li::before { content: "▪"; color: var(--blue); }
+  .demo-note { font: 0.8125rem var(--mono); color: var(--ash); border-left: 2px solid var(--blue); padding-left: 0.75rem; }
+  .serif { font-family: Georgia, "Iowan Old Style", serif; }
+  .uses { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; max-width: 48rem; }
+  .uses h3 { margin: 0 0 0.6rem; font: 700 1rem var(--mono); }
+  .uses p { margin-top: 0.75rem; font-size: 0.875rem; color: var(--ash); }
+</style>
+</head>
+<body>
+<header id="kit-bar"></header>
+
+<main>
+  <section class="wrap kit-hero">
+    <div class="kit-stage book">
+      <leave-a-mark id="hero-book" demo label-send="Leave your mark"></leave-a-mark>
+    </div>
+    <div class="kit-intro">
+      <h1>leave-a-mark</h1>
+      <p class="kit-pitch" data-t="pitch">A guestbook for your own site, like the ones the old web had, without the spam.</p>
+      <ul class="points">
+        <li data-t="p1">Every message waits for you. Approve it, delete it, or reply.</li>
+        <li data-t="p2">Bots are kept out by Cloudflare Turnstile, and nothing is tracked.</li>
+        <li data-t="p3">Alerts on Discord or by email. Runs free on a Cloudflare Worker.</li>
+      </ul>
+      <p class="demo-note" data-t="demoNote">This one is in demo mode: sample messages, and signing only pretends to send.</p>
+      <div class="kit-actions">
+        <span class="kit-install"><code>npm i leave-a-mark</code></span>
+        <a href="https://github.com/KanuSaru/leave-a-mark">GitHub</a>
+        <a href="https://www.npmjs.com/package/leave-a-mark">npm</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="kit-section">
+    <div class="wrap">
+      <div class="kit-head">
+        <h2><span class="n">01</span><span data-t="howTitle">How a message gets on your site</span></h2>
+      </div>
+      <ol class="kit-steps">
+        <li><b data-t="s1t">Someone signs</b><span class="muted" data-t="s1">A quick check that they're a person runs beside the form.</span></li>
+        <li><b data-t="s2t">It waits</b><span class="muted" data-t="s2">Your worker saves it, unseen. Each visitor can sign 3 times an hour.</span></li>
+        <li><b data-t="s3t">You hear about it</b><span class="muted" data-t="s3">On Discord or by email, with a link to your admin page.</span></li>
+        <li><b data-t="s4t">You decide</b><span class="muted" data-t="s4">Approve it and it's on your site, with your reply under it if you write one.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="kit-section" id="play">
+    <div class="wrap">
+      <div class="kit-head">
+        <h2><span class="n">02</span><span data-t="playTitle">Make it yours</span></h2>
+        <p class="muted" data-t="playText">It takes your page's font and colors. A few CSS variables change the rest, and any word can be replaced.</p>
+      </div>
+      <div class="kit-play">
+        <div id="controls"></div>
+        <div class="kit-preview">
+          <div class="kit-stage book" id="play-stage"><leave-a-mark id="book" demo></leave-a-mark></div>
+          <div id="code"></div>
         </div>
-      </header>
+      </div>
+    </div>
+  </section>
 
-      <section>
-        <h2>As it comes</h2>
-        <leave-a-mark demo></leave-a-mark>
-      </section>
+  <section class="kit-section">
+    <div class="wrap">
+      <div class="kit-head">
+        <h2><span class="n">03</span><span data-t="useTitle">Use it</span></h2>
+        <p class="muted" data-t="useText">About 15 minutes, once: a free Cloudflare Worker and database, then one tag on your page. The README walks through it.</p>
+      </div>
+      <div class="uses">
+        <div><h3 data-t="setup">Set up the worker</h3><div id="use-cli" data-name="Terminal" data-mode="sh"></div></div>
+        <div><h3 data-t="anyPage">Any web page</h3><div id="use-html" data-name="HTML" data-mode="html"></div></div>
+        <div><h3>React</h3><div id="use-react" data-name="React" data-mode="js"></div></div>
+      </div>
+    </div>
+  </section>
+</main>
 
-      <section class="night">
-        <h2>Dark, with a few CSS variables</h2>
-        <leave-a-mark demo label-send="Leave your mark"></leave-a-mark>
-      </section>
+<footer class="kit-foot"><div class="wrap">
+  <p><span data-t="made">Made by</span> <a href="https://erickdonado.com">Kanu</a> · MIT · <a href="https://github.com/KanuSaru/leave-a-mark">GitHub</a> · <a href="https://www.npmjs.com/package/leave-a-mark">npm</a></p>
+</div></footer>
 
-      <section class="paper">
-        <h2>Only the messages</h2>
-        <leave-a-mark demo parts="entries" no-title></leave-a-mark>
-      </section>
-    </main>
+<script src="kit.js"></script>
+<script src="../dist/leave-a-mark.js"></script>
+<script>
+  const T = {
+    en: {
+      title: "leave-a-mark: a guestbook for your own site",
+      pitch: "A guestbook for your own site, like the ones the old web had, without the spam.",
+      p1: "Every message waits for you. Approve it, delete it, or reply.",
+      p2: "Bots are kept out by Cloudflare Turnstile, and nothing is tracked.",
+      p3: "Alerts on Discord or by email. Runs free on a Cloudflare Worker.",
+      demoNote: "This one is in demo mode: sample messages, and signing only pretends to send.",
+      howTitle: "How a message gets on your site",
+      s1t: "Someone signs", s1: "A quick check that they're a person runs beside the form.",
+      s2t: "It waits", s2: "Your worker saves it, unseen. Each visitor can sign 3 times an hour.",
+      s3t: "You hear about it", s3: "On Discord or by email, with a link to your admin page.",
+      s4t: "You decide", s4: "Approve it and it's on your site, with your reply under it if you write one.",
+      playTitle: "Make it yours", playText: "It takes your page's font and colors. A few CSS variables change the rest, and any word can be replaced.",
+      useTitle: "Use it", useText: "About 15 minutes, once: a free Cloudflare Worker and database, then one tag on your page. The README walks through it.",
+      setup: "Set up the worker", anyPage: "Any web page", made: "Made by",
+    },
+    es: {
+      title: "leave-a-mark: un libro de visitas para tu propio sitio",
+      pitch: "Un libro de visitas para tu propio sitio, como los de la web de antes, sin el spam.",
+      p1: "Cada mensaje te espera. Apruébalo, elimínalo o respóndelo.",
+      p2: "Cloudflare Turnstile deja fuera a los bots, y no se rastrea a nadie.",
+      p3: "Avisos en Discord o por correo. Funciona gratis en un Worker de Cloudflare.",
+      demoNote: "Este está en modo demo: mensajes de ejemplo, y firmar solo finge enviar.",
+      howTitle: "Cómo llega un mensaje a tu sitio",
+      s1t: "Alguien firma", s1: "Junto al formulario corre una verificación rápida de que es una persona.",
+      s2t: "Espera", s2: "Tu worker lo guarda, sin mostrarlo. Cada visitante puede firmar 3 veces por hora.",
+      s3t: "Te enteras", s3: "En Discord o por correo, con un enlace a tu página de administración.",
+      s4t: "Tú decides", s4: "Apruébalo y aparece en tu sitio, con tu respuesta debajo si escribes una.",
+      playTitle: "Hazlo tuyo", playText: "Toma la fuente y los colores de tu página. Unas variables de CSS cambian el resto, y cualquier palabra se puede reemplazar.",
+      useTitle: "Úsalo", useText: "Unos 15 minutos, una vez: un Worker y una base de datos gratis de Cloudflare, y luego una etiqueta en tu página. El README explica cada paso.",
+      setup: "Configura el worker", anyPage: "Cualquier página web", made: "Hecho por",
+    },
+  };
+  Kit.bar("leave-a-mark");
+  Kit.translate(T);
+  const $ = (id) => document.getElementById(id);
 
-    <script src="../dist/leave-a-mark.js"></script>
-    <script>
-      // the guestbooks follow the page's language
-      for (const b of document.querySelectorAll("[data-lang]")) b.onclick = () => (document.documentElement.lang = b.dataset.lang);
-    </script>
-  </body>
+  // the hero's button says it in the page's language
+  Kit.onLang((l) => $("hero-book").setAttribute("label-send", l === "es" ? "Deja tu marca" : "Leave your mark"));
+
+  // ---- playground
+  const book = $("book");
+  const stage = $("play-stage");
+  const LOOKS = [
+    { value: "night", swatch: "#e7e2d6", light: false, serif: false, vars: { "--lm-line": "#2e2d29", "--lm-muted": "#8f8a80", "--lm-accent": "#7390ff", "--lm-on-ink": "#0f0f0e", "--lm-field": "#0f0f0e" }, label: { en: "Night", es: "Noche" } },
+    { value: "blue", swatch: "#7390ff", light: false, serif: false, vars: { "--lm-ink": "#7390ff", "--lm-line": "#2e2d29", "--lm-muted": "#8f8a80", "--lm-accent": "#b8c4ff", "--lm-on-ink": "#0f0f0e", "--lm-field": "#0f0f0e" }, label: { en: "Blue", es: "Azul" } },
+    { value: "paper", swatch: "#f4f1ea", light: true, serif: false, vars: { "--lm-line": "#d8d3c7", "--lm-muted": "#6c675d", "--lm-accent": "#2a4bd7", "--lm-on-ink": "#f4f1ea" }, label: { en: "Paper", es: "Papel" } },
+    { value: "letter", swatch: "#7a2e1d", light: true, serif: true, vars: { "--lm-ink": "#7a2e1d", "--lm-accent": "#7a2e1d", "--lm-on-ink": "#fffdf7", "--lm-line": "#e3d9cc" }, label: { en: "A letter, in serif", es: "Una carta, con serifa" } },
+  ];
+  const look = (v) => LOOKS.find((x) => x.value === v);
+  let state, panel;
+  const pairs = () => [
+    ["api", "https://guestbook.you.workers.dev"],
+    ["site-key", "0x4AAA…"],
+    ["parts", state.parts, "both"],
+    ["no-title", !state.title, false],
+    ["label-send", state.send, ""],
+    ["label-reply", state.reply, ""],
+  ];
+  const css = () => `leave-a-mark {\n${Object.entries(look(state.look).vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}${look(state.look).serif ? "\n  font-family: Georgia, serif;" : ""}\n}`;
+  function apply() {
+    for (const [k, v, def] of pairs()) {
+      if (k === "api" || k === "site-key") continue; // the preview stays a demo
+      if (v === def || v === false || v === "") book.removeAttribute(k);
+      else book.setAttribute(k, v === true ? "" : v);
+    }
+    const l = look(state.look);
+    stage.classList.toggle("light", l.light);
+    stage.classList.toggle("serif", l.serif);
+    book.removeAttribute("style");
+    for (const [k, v] of Object.entries(l.vars)) book.style.setProperty(k, v);
+    book.setAttribute("theme", l.light ? "light" : "dark");
+    panel?.refresh();
+  }
+  state = Kit.controls($("controls"), [
+    { key: "look", label: { en: "Look", es: "Estilo" }, type: "swatches", value: "night", options: LOOKS },
+    { key: "parts", label: { en: "What it shows", es: "Qué muestra" }, type: "select", value: "both", options: [["both", { en: "The form and the messages", es: "El formulario y los mensajes" }], ["form", { en: "Only the form", es: "Solo el formulario" }], ["entries", { en: "Only the messages", es: "Solo los mensajes" }]] },
+    { key: "title", label: { en: "The \"Messages\" heading", es: "El título \"Mensajes\"" }, type: "check", value: true },
+    { key: "send", label: { en: "The button says", es: "El botón dice" }, type: "text", value: "" },
+    { key: "reply", label: { en: "Above your replies", es: "Sobre tus respuestas" }, type: "text", value: "" },
+  ], (s) => {
+    state = s;
+    apply();
+  });
+  panel = Kit.codePanel($("code"), [
+    { name: "HTML", mode: "html", code: () => `<leave-a-mark${Kit.attrs(pairs())}></leave-a-mark>` },
+    { name: "CSS", mode: "js", code: css },
+  ]);
+  // placeholders in the language of the page
+  Kit.onLang((l) => {
+    $("kit-send").placeholder = l === "es" ? "Firmar" : "Sign";
+    $("kit-reply").placeholder = l === "es" ? "Respuesta" : "Reply";
+  });
+
+  // ---- use it
+  Kit.codePanel($("use-cli"), `git clone https://github.com/KanuSaru/leave-a-mark.git
+cd leave-a-mark/worker
+cp wrangler.example.toml wrangler.toml   # then fill it in
+npx wrangler login
+npx wrangler d1 create guestbook         # its id goes in wrangler.toml
+npx wrangler d1 execute guestbook --remote --file=schema.sql
+npx wrangler secret put TURNSTILE_SECRET
+npx wrangler secret put ADMIN_KEY
+npx wrangler deploy`);
+  Kit.codePanel($("use-html"), `<script src="https://cdn.jsdelivr.net/npm/leave-a-mark@1/dist/leave-a-mark.js"><\/script>
+<leave-a-mark api="https://guestbook.you.workers.dev" site-key="0x4AAA…"></leave-a-mark>`);
+  Kit.codePanel($("use-react"), `import { LeaveAMark } from "leave-a-mark/react";
+
+<LeaveAMark api="https://guestbook.you.workers.dev" siteKey="0x4AAA…" />`);
+</script>
+</body>
 </html>
