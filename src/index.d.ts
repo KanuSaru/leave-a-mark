@@ -6,6 +6,8 @@ export interface Entry {
   message: string;
   /** When it was signed, as an ISO date. */
   date: string;
+  /** Your reply from the admin page, or null. */
+  reply?: { message: string; date: string } | null;
 }
 
 /** Every word the widget shows. `count` takes {n} (characters typed) and {max} (the limit). */
@@ -28,6 +30,8 @@ export interface Labels {
   loading: string;
   unavailable: string;
   soon: string;
+  /** Above your reply under a message. */
+  reply: string;
 }
 
 export interface GuestbookOptions {

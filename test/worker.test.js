@@ -218,3 +218,53 @@ test("admin login: a burst of guesses gets no more tries, and IPv6 counts by the
   assert.equal((await tryKey("nope", "2001:db8:1:3::1")).status, 401, "the next block is someone else");
   assert.equal((await tryKey("nope", "")).status, 401, "without an address, it still counts");
 });
+
+test("replies: written on the admin page, shown under the message, gone with it", async () => {
+  const { call, sign, login, sql } = setup();
+  await sign({ name: "Ana", message: "Hola!", token: "good-token" });
+  const cookie = await login();
+  const post = (path, fields) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    return call(path, { method: "POST", body: form, headers: { cookie, origin: "https://gb.example" } });
+  };
+  let page = await (await post("/admin/reply", { id: "1", reply: "  Gracias, <Ana>!  " })).text();
+  assert.match(page, /once you approve the message/, "a reply to a waiting message waits with it");
+  assert.match(page, /Your reply<\/b>Gracias, &lt;Ana&gt;!/, "escaped and trimmed on the admin page");
+  assert.equal((await (await call("/entries")).json()).entries.length, 0);
+
+  await post("/admin/approve", { id: "1" });
+  let [entry] = (await (await call("/entries")).json()).entries;
+  assert.equal(entry.reply.message, "Gracias, <Ana>!");
+  assert.match(entry.reply.date, /^\d{4}-\d\d-\d\dT/);
+
+  page = await (await post("/admin/reply", { id: "1", reply: "Changed my mind" })).text();
+  assert.match(page, /shows under the message on the site/);
+  [entry] = (await (await call("/entries")).json()).entries;
+  assert.equal(entry.reply.message, "Changed my mind", "one reply per message, replaced");
+  assert.match(await (await post("/admin/reply", { id: "1", reply: "   " })).text(), /needs some words/);
+  assert.match(await (await post("/admin/reply", { id: "99", reply: "hi" })).text(), /isn&#39;t here anymore/);
+
+  await post("/admin/unreply", { id: "1" });
+  assert.equal((await (await call("/entries")).json()).entries[0].reply, null);
+  await post("/admin/reply", { id: "1", reply: "Again" });
+  await post("/admin/delete", { id: "1" });
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM replies").get().n, 0, "deleting a message deletes its reply");
+
+  const form = new FormData();
+  form.append("id", "1");
+  form.append("reply", "x");
+  assert.equal((await call("/admin/reply", { method: "POST", body: form })).status, 401, "not without signing in");
+});
+
+test("replies: a guestbook set up before them gets the table on its own", async () => {
+  const { call, sign, login, sql } = setup();
+  sql.exec("DROP TABLE replies");
+  await sign({ name: "Ana", message: "Hola!", token: "good-token" });
+  const cookie = await login();
+  const form = new FormData();
+  form.append("id", "1");
+  await call("/admin/approve", { method: "POST", body: form, headers: { cookie, origin: "https://gb.example" } });
+  const [entry] = (await (await call("/entries")).json()).entries;
+  assert.equal(entry.reply, null);
+});

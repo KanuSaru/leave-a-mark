@@ -2,7 +2,7 @@
 //
 //   GET  /entries          approved messages, newest first (public)
 //   POST /entries          sign the guestbook (checked by Turnstile, held for approval)
-//   GET  /admin            your private page to approve or delete messages (asks for the key once)
+//   GET  /admin            your private page to approve, delete or reply to messages (asks for the key once)
 //
 // Settings (see the README):
 //   DB                 the D1 database (wrangler.toml)
@@ -150,11 +150,32 @@ function visitor(ip) {
   return groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
+// Your replies, one per message. Guestbooks set up before replies don't have the table, so
+// it's made the first time this worker needs it.
+const withReplies = new WeakSet();
+async function replyTable(env) {
+  if (withReplies.has(env.DB)) return;
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS replies (entry_id INTEGER PRIMARY KEY, message TEXT NOT NULL, created_at TEXT NOT NULL)",
+  ).run();
+  withReplies.add(env.DB);
+}
+
 async function listEntries(env) {
+  await replyTable(env);
   const { results } = await env.DB.prepare(
-    "SELECT id, name, website, message, created_at FROM entries WHERE approved = 1 ORDER BY created_at DESC, id DESC LIMIT 300",
+    `SELECT e.id, e.name, e.website, e.message, e.created_at, r.message AS reply, r.created_at AS replied_at
+     FROM entries e LEFT JOIN replies r ON r.entry_id = e.id
+     WHERE e.approved = 1 ORDER BY e.created_at DESC, e.id DESC LIMIT 300`,
   ).all();
-  return results.map((r) => ({ id: r.id, name: r.name, website: r.website || "", message: r.message, date: r.created_at }));
+  return results.map((r) => ({
+    id: r.id,
+    name: r.name,
+    website: r.website || "",
+    message: r.message,
+    date: r.created_at,
+    reply: r.reply ? { message: r.reply, date: r.replied_at } : null,
+  }));
 }
 
 // ---------------------------------------------------------------- alerts
@@ -291,7 +312,10 @@ ul{list-style:none;padding:0;display:grid;gap:.75rem}li{border:1px solid #2b2a26
 a{color:#e7e2d6}button{font:inherit;padding:.25rem .7rem;margin-right:.4rem;cursor:pointer;background:#e7e2d6;color:#0d0d0c;border:1px solid #e7e2d6}
 button.no{background:transparent;color:#e7e2d6;border-color:#2b2a26}.notice{border-left:2px solid #7390ff;padding-left:.75rem}
 input[type=password]{font:inherit;padding:.3rem .5rem;color:#e7e2d6;background:#0d0d0c;border:1px solid #918c81;width:min(100%,22rem)}
-label{display:grid;gap:.3rem;margin-bottom:.75rem}.top{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}
+label{display:grid;gap:.3rem;margin-bottom:.75rem}
+.reply{margin:0 0 .6rem;padding-left:.75rem;border-left:2px solid #2b2a26;white-space:pre-wrap;overflow-wrap:anywhere}.reply b{display:block;color:#918c81;font-size:.875rem;font-weight:400}
+details{margin:.5rem 0 0}summary{cursor:pointer;color:#918c81;font-size:.875rem}details form{display:grid;gap:.4rem;margin-top:.4rem}
+textarea{font:inherit;padding:.4rem .5rem;color:#e7e2d6;background:#0d0d0c;border:1px solid #918c81;min-height:4.5rem;resize:vertical}details button{justify-self:start}.top{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}
 </style></head><body><main>${body}</main></body></html>`,
     {
       headers: {
@@ -323,7 +347,14 @@ function adminPage(env, pending, approved, notice) {
     <li>
       <p class="meta"><b>${esc(e.name)}</b>${e.website ? ` · <a href="${esc(e.website)}" rel="nofollow noopener noreferrer" target="_blank">${esc(e.website)}</a>` : ""} · ${esc(e.created_at.slice(0, 16).replace("T", " "))} UTC</p>
       <p class="msg">${esc(e.message)}</p>
-      <form method="post"><input type="hidden" name="id" value="${e.id}">${actions}</form>
+      ${e.reply ? `<p class="reply"><b>Your reply</b>${esc(e.reply)}</p>` : ""}
+      <form method="post"><input type="hidden" name="id" value="${e.id}">${actions}${e.reply ? `<button class="no" formaction="/admin/unreply">Remove reply</button>` : ""}</form>
+      <details><summary>${e.reply ? "Change the reply" : "Reply"}</summary>
+        <form method="post" action="/admin/reply"><input type="hidden" name="id" value="${e.id}">
+          <textarea name="reply" maxlength="${LIMITS.message}" required aria-label="Reply to ${esc(e.name)}">${esc(e.reply || "")}</textarea>
+          <button>${e.reply ? "Save the reply" : "Reply"}</button>
+        </form>
+      </details>
     </li>`;
   return page(
     `${site} admin`,
@@ -375,6 +406,7 @@ async function admin(request, env, url) {
   }
 
   if (!(await signedIn(request, env))) return isPost ? new Response("Sign in first", { status: 401 }) : loginPage(env, "");
+  await replyTable(env); // delete and the lists use it, even before the first reply
 
   let notice = "";
   if (isPost) {
@@ -384,13 +416,34 @@ async function admin(request, env, url) {
       await env.DB.prepare("UPDATE entries SET approved = 1 WHERE id = ?").bind(id).run();
       notice = "Approved. It's on the site now.";
     } else if (url.pathname === "/admin/delete") {
-      await env.DB.prepare("DELETE FROM entries WHERE id = ?").bind(id).run();
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM entries WHERE id = ?").bind(id),
+        env.DB.prepare("DELETE FROM replies WHERE entry_id = ?").bind(id),
+      ]);
       notice = "Deleted.";
+    } else if (url.pathname === "/admin/reply") {
+      const text = clean(form.get("reply"), LIMITS.message);
+      const entry = await env.DB.prepare("SELECT approved FROM entries WHERE id = ?").bind(id).first();
+      if (!entry) notice = "That message isn't here anymore.";
+      else if (!text) notice = "A reply needs some words.";
+      else {
+        await env.DB.prepare(
+          "INSERT INTO replies (entry_id, message, created_at) VALUES (?, ?, ?) ON CONFLICT (entry_id) DO UPDATE SET message = excluded.message, created_at = excluded.created_at",
+        )
+          .bind(id, text, new Date().toISOString())
+          .run();
+        notice = entry.approved ? "Replied. It shows under the message on the site." : "Replied. It shows on the site once you approve the message.";
+      }
+    } else if (url.pathname === "/admin/unreply") {
+      await env.DB.prepare("DELETE FROM replies WHERE entry_id = ?").bind(id).run();
+      notice = "Reply removed.";
     }
   }
   const all = (approved) =>
     env.DB.prepare(
-      "SELECT id, name, website, message, created_at FROM entries WHERE approved = ? ORDER BY created_at DESC, id DESC LIMIT 500",
+      `SELECT e.id, e.name, e.website, e.message, e.created_at, r.message AS reply
+       FROM entries e LEFT JOIN replies r ON r.entry_id = e.id
+       WHERE e.approved = ? ORDER BY e.created_at DESC, e.id DESC LIMIT 500`,
     )
       .bind(approved)
       .all()

@@ -111,6 +111,11 @@ Open `https://guestbook.YOURNAME.workers.dev/admin` and type your ADMIN_KEY. The
 remembers you for 30 days. New messages wait at the top: **Approve** puts them on your
 site, **Delete** removes them. Approved ones can be deleted later too.
 
+**Reply** under any message writes an answer that shows below it on your site, marked
+"Reply" (change the word with `label-reply`, e.g. `label-reply="Kanu says"`). There's one
+reply per message: replying again replaces it, and **Remove reply** takes it down. A reply
+to a waiting message shows once you approve it.
+
 The key is never part of an address, so it can't leak through your history, a
 screenshot or an alert. After 5 wrong keys, the sign-in waits 15 minutes for whoever
 typed them.

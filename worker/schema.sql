@@ -19,3 +19,10 @@ CREATE TABLE IF NOT EXISTS login_failures (
 );
 CREATE INDEX IF NOT EXISTS login_failures_by_visitor ON login_failures (who, at);
 CREATE INDEX IF NOT EXISTS login_failures_by_time ON login_failures (at);
+
+-- Your replies, one per message (the worker also makes this table itself)
+CREATE TABLE IF NOT EXISTS replies (
+  entry_id INTEGER PRIMARY KEY,  -- the message it answers
+  message TEXT NOT NULL,
+  created_at TEXT NOT NULL       -- ISO time, UTC
+);

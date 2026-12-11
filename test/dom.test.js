@@ -74,3 +74,18 @@ test("<LeaveAMark> renders, signs through onSigned, updates and unmounts cleanly
   await act(() => root.unmount());
   assert.equal(box.innerHTML, "");
 });
+
+test("a reply shows under its message, as text, with the reply label", async () => {
+  const box = document.createElement("div");
+  document.body.append(box);
+  const g = createGuestbook(box, { demo: true, labels: { reply: "Kanu says" } });
+  await tick(5);
+  const replies = box.querySelectorAll(".lm-reply");
+  assert.equal(replies.length, SAMPLE.filter((e) => e.reply).length);
+  assert.equal(replies[0].querySelector(".lm-reply-who").textContent, "Kanu says");
+  assert.equal(replies[0].querySelector(".lm-msg").textContent, SAMPLE.find((e) => e.reply).reply.message);
+  g.update({ lang: "es", labels: null });
+  assert.equal(box.querySelector(".lm-reply-who").textContent, LABELS.es.reply);
+  g.destroy();
+  box.remove();
+});

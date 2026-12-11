@@ -7,7 +7,14 @@ import { CSS } from "./styles.js";
 export const LIMITS = { name: 40, website: 120, message: 600 };
 
 export const SAMPLE = [
-  { id: 2, name: "Ana", website: "https://example.com/", message: "Love the site! Greetings from my little corner of the web.", date: "2026-11-01T18:00:00Z" },
+  {
+    id: 2,
+    name: "Ana",
+    website: "https://example.com/",
+    message: "Love the site! Greetings from my little corner of the web.",
+    date: "2026-11-01T18:00:00Z",
+    reply: { message: "Thank you, Ana! Yours is lovely too.", date: "2026-11-02T09:00:00Z" },
+  },
   { id: 1, name: "Sam", website: "", message: "Hi from another tiny site :)", date: "2026-10-31T21:00:00Z" },
 ];
 
@@ -208,6 +215,8 @@ export function createGuestbook(container, options = {}) {
           {},
           el("p", { class: "lm-who" }, who, el("time", { datetime: e.date, text: formatDate(e.date, lang()) })),
           el("p", { class: "lm-msg", text: e.message }),
+          // the owner's reply, if any
+          e.reply?.message ? el("div", { class: "lm-reply" }, el("p", { class: "lm-reply-who", text: w.reply }), el("p", { class: "lm-msg", text: e.reply.message })) : null,
         ),
       );
     }

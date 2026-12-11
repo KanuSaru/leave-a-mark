@@ -21,6 +21,7 @@ export const LABELS = {
     loading: "Loading…",
     unavailable: "The messages can't be loaded right now.",
     soon: "The guestbook opens soon.",
+    reply: "Reply",
   },
   es: {
     region: "Libro de visitas",
@@ -41,6 +42,7 @@ export const LABELS = {
     loading: "Cargando…",
     unavailable: "Los mensajes no se pueden cargar ahora.",
     soon: "El libro de visitas abre pronto.",
+    reply: "Respuesta",
   },
 };
 

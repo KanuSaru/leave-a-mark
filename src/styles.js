@@ -46,4 +46,6 @@ export const CSS = `
 .lm-who time{font-family:${MONO};font-size:.94em;font-weight:400;color:${MUTED}}
 .lm-msg{white-space:pre-wrap;overflow-wrap:anywhere}
 .lm-note{color:${MUTED}}
+.lm-reply{display:grid;gap:.15rem;margin:.2rem 0 0;padding-left:.75rem;border-left:2px solid ${LINE}}
+.lm-reply-who{font-size:.875em;color:${MUTED}}
 `;

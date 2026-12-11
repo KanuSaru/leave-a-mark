@@ -115,6 +115,11 @@ recuerda por 30 días. Los mensajes nuevos esperan arriba: **Approve** los pone 
 **Delete** los elimina. Los aprobados también se pueden eliminar después. Esta página está
 en inglés.
 
+**Reply** debajo de cualquier mensaje escribe una respuesta que aparece bajo él en tu sitio,
+marcada "Respuesta" (cambia la palabra con `label-reply`, por ejemplo `label-reply="Kanu dice"`).
+Hay una respuesta por mensaje: responder otra vez la reemplaza, y **Remove reply** la quita.
+Una respuesta a un mensaje en espera aparece cuando lo apruebas.
+
 La clave nunca forma parte de una dirección, así que no se puede filtrar por tu historial,
 una captura de pantalla o un aviso. Tras 5 claves equivocadas, el inicio de sesión espera
 15 minutos para quien las escribió.
