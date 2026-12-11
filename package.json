@@ -1,6 +1,6 @@
 {
   "name": "leave-a-mark",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A guestbook for personal sites: a small form and a list of messages, kept by your own free Cloudflare Worker. Messages wait for your approval, and you get a Discord message or an email when someone signs. A custom element and a React component, in English and Spanish.",
   "type": "module",
   "main": "./src/index.js",
