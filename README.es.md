@@ -51,8 +51,10 @@ Necesitas Node 18 o más reciente y una cuenta gratuita de Cloudflare (sin tarje
    `SITE_NAME` el nombre que quieras para los avisos.
 
 4. **Crea la verificación anti-bots.** En el panel de Cloudflare: Turnstile → Add widget. Agrega
-   el nombre de host de tu sitio (y `localhost`), modo **Managed**. Obtienes una **site key**
-   (pública, va en tu página) y una **secret key** (privada, siguiente paso).
+   el nombre de host de tu sitio, modo **Managed**. Obtienes una **site key** (pública, va en
+   tu página) y una **secret key** (privada, siguiente paso). Para probarlo antes en tu
+   computadora, usa las claves de prueba de Turnstile (ver Bueno saber) en vez de agregar
+   `localhost` aquí.
 
 5. **Guarda los dos secretos.** Cada comando te pide pegar el valor:
    ```bash
@@ -114,7 +116,8 @@ recuerda por 30 días. Los mensajes nuevos esperan arriba: **Approve** los pone 
 en inglés.
 
 La clave nunca forma parte de una dirección, así que no se puede filtrar por tu historial,
-una captura de pantalla o un aviso.
+una captura de pantalla o un aviso. Tras 5 claves equivocadas, el inicio de sesión espera
+15 minutos para quien las escribió.
 
 ## Ponlo en tu sitio
 
@@ -189,6 +192,12 @@ leave-a-mark {
 - Los nombres tienen hasta 40 caracteres, en una sola línea, y los mensajes hasta 600. Todo
   lo que escriben los visitantes se muestra como texto plano, nunca como HTML.
 - El script de la verificación anti-bots viene de Cloudflare y solo carga donde se muestra el formulario.
+  Una verificación superada solo cuenta si se superó en uno de tus `ALLOWED_ORIGINS`.
+- Para probar en tu computadora, usa juntas las claves de prueba de Turnstile: site key
+  `1x00000000000000000000AA` en la página y secreto `1x0000000000000000000000000000000AA` en
+  el worker (`.dev.vars` para `wrangler dev`). Siempre pasan, desde cualquier dirección. No
+  dejes `localhost` en tus `ALLOWED_ORIGINS` ni en los nombres de host de Turnstile en
+  producción: cualquiera puede abrir una página en su propio `localhost`.
 - Si tu sitio cambia de dirección más adelante, agrégala a `ALLOWED_ORIGINS` y a los nombres
   de host de Turnstile, y vuelve a correr `npx wrangler deploy`.
 - Para actualizar: `git pull`, y luego `npx wrangler deploy` desde `worker/`. Tu

@@ -11,7 +11,8 @@ database_id = "PASTE-THE-ID-FROM-wrangler-d1-create"
 
 [vars]
 # The sites allowed to sign it, comma-separated. No slash at the end.
-ALLOWED_ORIGINS = "https://your-site.example,http://localhost:3000"
+# Add http://localhost:3000 only while testing with Turnstile's test keys, and take it out after.
+ALLOWED_ORIGINS = "https://your-site.example"
 # Shown on the admin page and in alerts.
 SITE_NAME = "My guestbook"
 

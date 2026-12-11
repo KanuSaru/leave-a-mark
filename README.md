@@ -50,8 +50,9 @@ You need Node 18 or newer and a free Cloudflare account (no credit card).
    `SITE_NAME` to whatever you want alerts to be called.
 
 4. **Create the anti-bot check.** In the Cloudflare dashboard: Turnstile → Add widget. Add your
-   site's hostname (and `localhost`), mode **Managed**. You get a **site key** (public, it goes
-   on your page) and a **secret key** (private, next step).
+   site's hostname, mode **Managed**. You get a **site key** (public, it goes on your page)
+   and a **secret key** (private, next step). To try it on your own computer first, use
+   Turnstile's test keys instead (see Good to know) rather than adding `localhost` here.
 
 5. **Store the two secrets.** Each command asks you to paste the value:
    ```bash
@@ -111,7 +112,8 @@ remembers you for 30 days. New messages wait at the top: **Approve** puts them o
 site, **Delete** removes them. Approved ones can be deleted later too.
 
 The key is never part of an address, so it can't leak through your history, a
-screenshot or an alert.
+screenshot or an alert. After 5 wrong keys, the sign-in waits 15 minutes for whoever
+typed them.
 
 ## Put it on your site
 
@@ -186,6 +188,12 @@ leave-a-mark {
 - Names are up to 40 characters, on one line, and messages up to 600. Everything visitors type is shown
   as plain text, never as HTML.
 - The script for the anti-bot check comes from Cloudflare and loads only where the form is shown.
+  A passed check only counts if it was passed on one of your `ALLOWED_ORIGINS`.
+- To test on your own computer, use Turnstile's test keys together: site key
+  `1x00000000000000000000AA` on the page and secret `1x0000000000000000000000000000000AA` in
+  the worker (`.dev.vars` for `wrangler dev`). They always pass, from any address. Don't leave
+  `localhost` in your live `ALLOWED_ORIGINS` or Turnstile hostnames: anyone can run a page on
+  their own `localhost`.
 - With a new address for your site later, add it to `ALLOWED_ORIGINS` and to the Turnstile
   hostnames, then `npx wrangler deploy` again.
 - To update: `git pull`, then `npx wrangler deploy` from `worker/`. Your `wrangler.toml`,

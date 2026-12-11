@@ -17,14 +17,29 @@ function setup(extra = {}) {
         all: async () => ({ results: sql.prepare(q).all(...args) }),
         first: async () => sql.prepare(q).get(...args) ?? null,
         run: async () => sql.prepare(q).run(...args),
+        // what batch() runs: rows for a query, nothing for a change
+        now: () => (/^\s*select/i.test(q) ? { results: sql.prepare(q).all(...args) } : (sql.prepare(q).run(...args), { results: [] })),
       };
       return st;
+    },
+    // D1 runs a batch as one transaction, start to end, before the next one
+    async batch(list) {
+      sql.exec("BEGIN");
+      try {
+        const out = list.map((st) => st.now());
+        sql.exec("COMMIT");
+        return out;
+      } catch (err) {
+        sql.exec("ROLLBACK");
+        throw err;
+      }
     },
   };
   const env = { DB, ALLOWED_ORIGINS: "https://my.site/", TURNSTILE_SECRET: "s", ADMIN_KEY: "k".repeat(32), SITE_NAME: "Test book", ...extra };
   const sent = []; // every outside request the worker makes, except Turnstile
+  const turnstile = { hostname: "my.site" }; // the site Turnstile says the check was passed on
   const outside = async (url, init) => {
-    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: init.body.get("response") === "good-token" }));
+    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: init.body.get("response") === "good-token", ...turnstile }));
     sent.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body) });
     return new Response("{}", { status: String(url).includes("fail") ? 500 : 200 });
   };
@@ -38,7 +53,12 @@ function setup(extra = {}) {
     const r = await call("/admin/login", { method: "POST", body: form, headers: { origin: "https://gb.example" } });
     return r.headers.get("set-cookie").split(";")[0];
   };
-  return { env, sent, site, call, sign, login };
+  const tryKey = (key, ip = "9.9.9.9") => {
+    const form = new FormData();
+    form.append("key", key);
+    return call("/admin/login", { method: "POST", body: form, headers: { origin: "https://gb.example", "cf-connecting-ip": ip } });
+  };
+  return { env, sent, site, call, sign, login, tryKey, turnstile, sql };
 }
 
 test("signing: held for approval, checked, limited", async () => {
@@ -150,4 +170,51 @@ test("a name is one line, whatever is sent", async () => {
   assert.match(after, /<b>Bob Lee<\/b>/, "control characters go before spaces are joined");
   const long = after.match(/<b>(a[ a]*)<\/b>/)[1];
   assert.ok(long.length <= 40 && !long.endsWith(" "), "the 40-character limit applies after joining, with no space left at the end");
+});
+
+test("a Turnstile pass only counts when it was earned on one of your sites", async () => {
+  const { sign, turnstile, env } = setup();
+  turnstile.hostname = "elsewhere.example";
+  assert.equal((await sign({ name: "Ana", message: "Hola!", token: "good-token" })).status, 403, "a pass from another page is refused");
+  turnstile.hostname = "my.site";
+  assert.equal((await sign({ name: "Ana", message: "Hola!", token: "good-token" })).status, 202);
+  // Turnstile's test secret answers for any site, so local testing keeps working
+  env.TURNSTILE_SECRET = "1x0000000000000000000000000000000AA";
+  turnstile.hostname = "example.com";
+  assert.equal((await sign({ name: "Ana", message: "again", token: "good-token" })).status, 202);
+});
+
+test("admin login: five wrong keys, then a wait", async () => {
+  const { env, tryKey, sql } = setup();
+  sql.exec("DROP TABLE login_failures"); // a guestbook set up before this table existed (the worker makes it again)
+  for (let i = 0; i < 5; i++) assert.equal((await tryKey("nope")).status, 401);
+  let r = await tryKey(env.ADMIN_KEY);
+  assert.equal(r.status, 429, "even the right key waits");
+  assert.match(await r.text(), /Too many wrong keys\. Wait 15 minutes/);
+  assert.equal((await tryKey(env.ADMIN_KEY, "8.8.8.8")).status, 303, "someone else isn't held up");
+
+  // fifteen minutes later
+  sql.exec("UPDATE login_failures SET at = '2000-01-01T00:00:00.000Z'");
+  r = await tryKey(env.ADMIN_KEY);
+  assert.equal(r.status, 303);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM login_failures").get().n, 0, "old tries are cleared");
+  for (let i = 0; i < 4; i++) await tryKey("nope");
+  await tryKey(env.ADMIN_KEY); // signing in clears this visitor's count
+  assert.equal((await tryKey("nope")).status, 401);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM login_failures").get().n, 1);
+});
+
+test("admin login: a burst of guesses gets no more tries, and IPv6 counts by the /64", async () => {
+  const { tryKey } = setup();
+  const burst = await Promise.all(Array.from({ length: 20 }, () => tryKey("nope", "7.7.7.7")));
+  assert.equal(burst.filter((r) => r.status === 401).length, 5, "five wrong keys, sent at once or not");
+  assert.equal(burst.filter((r) => r.status === 429).length, 15);
+
+  // the same /64, written every way
+  for (const ip of ["2001:db8:1:2::1", "2001:0db8:0001:0002:ffff::9", "2001:DB8:1:2:a:b:c:d", "2001:db8:1:2::42", "2001:db8:1:2:0:0:0:7"]) {
+    assert.equal((await tryKey("nope", ip)).status, 401, ip);
+  }
+  assert.equal((await tryKey("nope", "2001:db8:1:2::abcd")).status, 429, "a new address in the same block is the same visitor");
+  assert.equal((await tryKey("nope", "2001:db8:1:3::1")).status, 401, "the next block is someone else");
+  assert.equal((await tryKey("nope", "")).status, 401, "without an address, it still counts");
 });

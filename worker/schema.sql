@@ -11,3 +11,11 @@ CREATE TABLE IF NOT EXISTS entries (
 );
 CREATE INDEX IF NOT EXISTS entries_by_state ON entries (approved, created_at);
 CREATE INDEX IF NOT EXISTS entries_by_visitor ON entries (ip_hash, created_at);
+
+-- Wrong admin keys, so one visitor can't keep guessing (the worker also makes this table itself)
+CREATE TABLE IF NOT EXISTS login_failures (
+  who TEXT NOT NULL,             -- a one-way fingerprint of the visitor
+  at TEXT NOT NULL               -- ISO time, UTC; kept for 15 minutes
+);
+CREATE INDEX IF NOT EXISTS login_failures_by_visitor ON login_failures (who, at);
+CREATE INDEX IF NOT EXISTS login_failures_by_time ON login_failures (at);

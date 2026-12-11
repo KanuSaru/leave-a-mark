@@ -16,6 +16,10 @@
 //   ALERT_FROM         their sender, default "Guestbook <onboarding@resend.dev>" (optional)
 
 const LIMITS = { name: 40, website: 120, message: 600, perHour: 3 };
+// wrong admin keys allowed from one visitor, and for how long they count
+const LOGIN = { tries: 5, minutes: 15 };
+// Turnstile's always-pass test secret, which answers for any site
+const TEST_SECRET = "1x0000000000000000000000000000000AA";
 const SESSION_DAYS = 30;
 const COOKIE = "lm_session";
 
@@ -28,13 +32,15 @@ const json = (data, status = 200, headers = {}) =>
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-function cors(request, env) {
-  const origin = request.headers.get("origin") || "";
-  const allowed = String(env.ALLOWED_ORIGINS || "")
+const origins = (env) =>
+  String(env.ALLOWED_ORIGINS || "")
     .split(",")
     .map((s) => s.trim().replace(/\/$/, ""))
     .filter(Boolean);
-  if (!allowed.includes(origin)) return {};
+
+function cors(request, env) {
+  const origin = request.headers.get("origin") || "";
+  if (!origins(env).includes(origin)) return {};
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, OPTIONS",
@@ -100,7 +106,48 @@ async function turnstileOk(token, ip, env, fetcher) {
   if (ip) body.append("remoteip", ip);
   const res = await fetcher("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body });
   const out = await res.json().catch(() => ({}));
-  return out.success === true;
+  if (out.success !== true) return false;
+  if (env.TURNSTILE_SECRET === TEST_SECRET) return true;
+  // Turnstile says which site the check was passed on: it has to be one of yours, or a
+  // pass earned on some other page with your site key could be replayed here
+  const hosts = origins(env).map((o) => {
+    try {
+      return new URL(o).hostname;
+    } catch {
+      return "";
+    }
+  });
+  return hosts.includes(out.hostname);
+}
+
+/**
+ * Counts this sign-in attempt, and returns how many this visitor made lately, this one included.
+ * Saving and counting in one batch (one transaction) means sign-ins sent all at once are
+ * counted one after another, so a burst gets no more tries than one at a time. The table is
+ * made here too, for guestbooks set up before the limit existed.
+ */
+async function countAttempt(env, who) {
+  const now = new Date();
+  const since = new Date(now.getTime() - LOGIN.minutes * 60_000).toISOString();
+  const done = await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS login_failures (who TEXT NOT NULL, at TEXT NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS login_failures_by_visitor ON login_failures (who, at)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS login_failures_by_time ON login_failures (at)"),
+    env.DB.prepare("DELETE FROM login_failures WHERE at <= ?").bind(since),
+    env.DB.prepare("INSERT INTO login_failures (who, at) VALUES (?, ?)").bind(who, now.toISOString()),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM login_failures WHERE who = ?").bind(who),
+  ]);
+  return done.at(-1).results?.[0]?.n ?? 0;
+}
+
+/** Who is signing in, for the limit. An IPv6 visitor usually has a whole /64 to pick addresses from, so that's who they are. */
+function visitor(ip) {
+  if (!ip.includes(":")) return ip;
+  const [head, tail = ""] = ip.split("::");
+  const a = head ? head.split(":") : [];
+  const b = tail ? tail.split(":") : [];
+  const groups = ip.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+  return groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
 async function listEntries(env) {
@@ -257,12 +304,12 @@ label{display:grid;gap:.3rem;margin-bottom:.75rem}.top{display:flex;justify-cont
     },
   );
 
-function loginPage(env, wrong) {
+function loginPage(env, notice) {
   const site = env.SITE_NAME || "Guestbook";
   return page(
     `${site} admin`,
     `<h1>${esc(site)}</h1>
-${wrong ? '<p class="notice">That key isn\'t right.</p>' : ""}
+${notice ? `<p class="notice">${esc(notice)}</p>` : ""}
 <form method="post" action="/admin/login">
 <label>Admin key <input type="password" name="key" autocomplete="current-password" required autofocus></label>
 <button>Sign in</button>
@@ -304,10 +351,19 @@ async function admin(request, env, url) {
 
   if (url.pathname === "/admin/login" && isPost) {
     const form = await request.formData();
-    if (!sameSecret(form.get("key"), env.ADMIN_KEY)) {
-      const res = loginPage(env, true);
-      return new Response(res.body, { status: 401, headers: res.headers });
+    const who = await fingerprint(visitor(request.headers.get("cf-connecting-ip") || ""), `login:${env.ADMIN_KEY}`);
+    const status = (code, notice) => {
+      const res = loginPage(env, notice);
+      return new Response(res.body, { status: code, headers: res.headers });
+    };
+    // a long key is already beyond guessing; this keeps anyone from trying all day.
+    // Every attempt counts until it turns out right, and past the limit even the right
+    // key waits, so the answer never tells a guesser they found it.
+    if ((await countAttempt(env, who)) > LOGIN.tries) {
+      return status(429, `Too many wrong keys. Wait ${LOGIN.minutes} minutes and try again.`);
     }
+    if (!sameSecret(form.get("key"), env.ADMIN_KEY)) return status(401, "That key isn't right.");
+    await env.DB.prepare("DELETE FROM login_failures WHERE who = ?").bind(who).run();
     const expires = Date.now() + SESSION_DAYS * 86400_000;
     return new Response(null, {
       status: 303,
@@ -318,7 +374,7 @@ async function admin(request, env, url) {
     return new Response(null, { status: 303, headers: { location: "/admin", "set-cookie": cookie("", 0), "cache-control": "no-store" } });
   }
 
-  if (!(await signedIn(request, env))) return isPost ? new Response("Sign in first", { status: 401 }) : loginPage(env, false);
+  if (!(await signedIn(request, env))) return isPost ? new Response("Sign in first", { status: 401 }) : loginPage(env, "");
 
   let notice = "";
   if (isPost) {
