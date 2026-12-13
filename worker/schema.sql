@@ -7,7 +7,9 @@ CREATE TABLE IF NOT EXISTS entries (
   message TEXT NOT NULL,
   created_at TEXT NOT NULL,      -- ISO time, UTC
   approved INTEGER NOT NULL DEFAULT 0,
-  ip_hash TEXT                   -- a one-way fingerprint, only for the hourly limit
+  ip_hash TEXT,                  -- a one-way fingerprint, only for the hourly limit
+  thread TEXT NOT NULL DEFAULT '' -- the page it's a comment on, e.g. "notes/my-note"; '' for the guestbook
+                                  -- (the worker adds it, and its index, to guestbooks made before it)
 );
 CREATE INDEX IF NOT EXISTS entries_by_state ON entries (approved, created_at);
 CREATE INDEX IF NOT EXISTS entries_by_visitor ON entries (ip_hash, created_at);

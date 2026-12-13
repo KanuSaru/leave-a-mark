@@ -8,7 +8,8 @@ Try it (the demo only pretends to send): **[guestbook.erickdonado.com](https://g
 
 A guestbook for personal sites. Visitors leave their name, a link and a message; you read
 each one before it shows up; and you get a **Discord message or an email** the moment
-someone signs.
+someone signs. The same worker can also keep **comments** under each of your pages: no
+accounts, just a name, held for your approval like the rest.
 
 It has two halves:
 
@@ -134,6 +135,7 @@ typed them.
 | `api` | Your worker's address. |
 | `site-key` | Turnstile's site key. |
 | `lang` | `en` or `es`. Without it, it follows the page's `<html lang>`, also when that changes. |
+| `thread` | Makes it the comments of one page instead of the guestbook (see below). |
 | `parts` | `both` (default), `form` or `entries`, to put the form and the messages in different places. |
 | `theme` | Colors of the anti-bot check: `auto` (default), `dark` or `light`. |
 | `no-title` | Hides the "Messages" heading. |
@@ -141,6 +143,25 @@ typed them.
 | `label-…` | Changes any of the words: `label-send="Leave your mark"`. The names are in `src/labels.js`. |
 
 It fires a `signed` event when a visitor's message has been sent.
+
+### Comments on your pages
+
+Give each page a thread, a name of your choosing made of letters, digits and `. _ ~ : / -`
+(up to 100), and that page gets its own comments:
+
+```html
+<leave-a-mark api="…" site-key="…" thread="notes/my-first-note"></leave-a-mark>
+```
+
+The words change to speak of comments ("Comment", "Post", "No comments yet"), each page only
+shows its own, and they wait for your approval with the guestbook's messages. The admin page
+and the alerts say which page a comment is on. Without `thread` it's the guestbook, as before.
+The limit of 3 messages an hour per person counts the guestbook and every page together.
+
+Threads need the worker from version 1.3 or later: a guestbook set up before then updates
+with `git pull` and `npx wrangler deploy` in `worker/`, and its database gets them on its own.
+Against an older worker, a page with a thread says its comments can't be loaded, rather than
+showing the guestbook's messages.
 
 ### React and Next.js
 
@@ -154,7 +175,7 @@ import { LeaveAMark } from "leave-a-mark/react";
 <LeaveAMark api="https://guestbook.you.workers.dev" siteKey="0x4AAA…" />
 ```
 
-The props are the same options in camelCase (`siteKey`, `parts`, `theme`, `lang`, `demo`,
+The props are the same options in camelCase (`siteKey`, `thread`, `parts`, `theme`, `lang`, `demo`,
 `title`, `labels`, `onSigned`). It is a client component.
 
 ### Plain JavaScript

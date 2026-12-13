@@ -8,7 +8,8 @@ Pruébalo (la demo solo finge enviar): **[guestbook.erickdonado.com](https://gue
 
 Un libro de visitas para sitios personales. Los visitantes dejan su nombre, un enlace y un
 mensaje; tú lees cada uno antes de que aparezca; y te llega un **mensaje de Discord o un
-correo** en cuanto alguien firma.
+correo** en cuanto alguien firma. El mismo worker puede guardar también **comentarios** bajo
+cada una de tus páginas: sin cuentas, solo un nombre, y esperan tu aprobación como el resto.
 
 Tiene dos mitades:
 
@@ -138,6 +139,7 @@ una captura de pantalla o un aviso. Tras 5 claves equivocadas, el inicio de sesi
 | `api` | La dirección de tu worker. |
 | `site-key` | La site key de Turnstile. |
 | `lang` | `en` o `es`. Sin él, sigue el `<html lang>` de la página, también cuando cambia. |
+| `thread` | Lo convierte en los comentarios de una página en vez del libro de visitas (ver abajo). |
 | `parts` | `both` (por defecto), `form` o `entries`, para poner el formulario y los mensajes en lugares distintos. |
 | `theme` | Colores de la verificación anti-bots: `auto` (por defecto), `dark` o `light`. |
 | `no-title` | Oculta el título "Mensajes". |
@@ -145,6 +147,26 @@ una captura de pantalla o un aviso. Tras 5 claves equivocadas, el inicio de sesi
 | `label-…` | Cambia cualquiera de las palabras: `label-send="Deja tu marca"`. Los nombres están en `src/labels.js`. |
 
 Dispara un evento `signed` cuando el mensaje de un visitante se envió.
+
+### Comentarios en tus páginas
+
+Dale a cada página un hilo, un nombre que tú eliges con letras, números y `. _ ~ : / -`
+(hasta 100), y esa página tiene sus propios comentarios:
+
+```html
+<leave-a-mark api="…" site-key="…" thread="notas/mi-primera-nota"></leave-a-mark>
+```
+
+Las palabras cambian para hablar de comentarios ("Comentario", "Comentar", "Aún no hay
+comentarios"), cada página muestra solo los suyos, y esperan tu aprobación junto a los
+mensajes del libro de visitas. La página de administración y los avisos dicen en qué página
+está cada comentario. Sin `thread` es el libro de visitas, como antes. El límite de 3 mensajes
+por hora por persona cuenta el libro de visitas y todas las páginas juntos.
+
+Los hilos necesitan el worker de la versión 1.3 o posterior: un libro de visitas configurado
+antes se actualiza con `git pull` y `npx wrangler deploy` en `worker/`, y su base de datos los
+recibe sola. Con un worker anterior, una página con hilo dice que sus comentarios no se pueden
+cargar, en vez de mostrar los mensajes del libro de visitas.
 
 ### React y Next.js
 
@@ -158,7 +180,7 @@ import { LeaveAMark } from "leave-a-mark/react";
 <LeaveAMark api="https://guestbook.tu.workers.dev" siteKey="0x4AAA…" lang="es" />
 ```
 
-Los props son las mismas opciones en camelCase (`siteKey`, `parts`, `theme`, `lang`, `demo`,
+Los props son las mismas opciones en camelCase (`siteKey`, `thread`, `parts`, `theme`, `lang`, `demo`,
 `title`, `labels`, `onSigned`). Es un componente de cliente.
 
 ### JavaScript sin framework

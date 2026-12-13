@@ -2,7 +2,7 @@
 //
 //   <leave-a-mark api="https://guestbook.you.workers.dev" site-key="0x4AAA…"></leave-a-mark>
 //
-// Attributes: api, site-key, lang, parts ("both", "form" or "entries"), theme ("auto",
+// Attributes: api, site-key, thread (comments on one page, e.g. "notes/my-note"), lang, parts ("both", "form" or "entries"), theme ("auto",
 // "dark" or "light", for the anti-bot check), demo, no-title, and label-<name> to change
 // any of the words, e.g. label-send="Leave your mark".
 // It fires a "signed" event when a visitor's message has been sent.
@@ -15,7 +15,7 @@ const attr = (k) => `label-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
 const LABEL_ATTRS = Object.keys(LABELS.en).map(attr);
 
 export class LeaveAMarkElement extends Base {
-  static observedAttributes = ["api", "site-key", "lang", "parts", "theme", "demo", "no-title", ...LABEL_ATTRS];
+  static observedAttributes = ["api", "site-key", "thread", "lang", "parts", "theme", "demo", "no-title", ...LABEL_ATTRS];
 
   connectedCallback() {
     if (!this.shadowRoot) {
@@ -60,6 +60,7 @@ export class LeaveAMarkElement extends Base {
     return {
       api: this.getAttribute("api") || "",
       siteKey: this.getAttribute("site-key") || "",
+      thread: this.getAttribute("thread") || "",
       lang: this.getAttribute("lang") || null, // without it, the page's language (and its changes)
       parts: parts === "form" || parts === "entries" ? parts : "both",
       theme: theme === "dark" || theme === "light" ? theme : "auto",

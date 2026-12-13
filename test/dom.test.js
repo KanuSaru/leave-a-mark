@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { tick } from "./dom.js";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { defineLeaveAMark, createGuestbook, LABELS, SAMPLE } from "../src/index.js";
+import { defineLeaveAMark, createGuestbook, COMMENTS, LABELS, SAMPLE } from "../src/index.js";
 import { LeaveAMark } from "../src/react.js";
 
 defineLeaveAMark();
@@ -86,6 +86,55 @@ test("a reply shows under its message, as text, with the reply label", async () 
   assert.equal(replies[0].querySelector(".lm-msg").textContent, SAMPLE.find((e) => e.reply).reply.message);
   g.update({ lang: "es", labels: null });
   assert.equal(box.querySelector(".lm-reply-who").textContent, LABELS.es.reply);
+  g.destroy();
+  box.remove();
+});
+
+test("a thread asks for that page's comments and speaks of comments", async () => {
+  const real = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url, init) => {
+    asked.push({ url: String(url), body: init?.body ? JSON.parse(init.body) : null });
+    const thread = new URL(url).searchParams.get("thread") ?? "";
+    // "old" plays a worker from before threads, which doesn't send the thread back
+    return new Response(JSON.stringify(thread === "old" ? { entries: [] } : { entries: [], thread }));
+  };
+  try {
+    const box = document.createElement("div");
+    document.body.append(box);
+    const g = createGuestbook(box, { api: "https://gb.example/", siteKey: "k", thread: "notes/my-note", lang: "es" });
+    await tick(5);
+    assert.equal(asked[0].url, "https://gb.example/entries?thread=notes%2Fmy-note");
+    assert.equal(box.querySelector(".lm-send").textContent, COMMENTS.es.send);
+    assert.equal(box.querySelector(".lm-list .lm-note").textContent, COMMENTS.es.empty);
+    g.update({ thread: "" });
+    await tick(5);
+    assert.equal(asked.at(-1).url, "https://gb.example/entries", "no thread is the guestbook");
+    assert.equal(box.querySelector(".lm-send").textContent, LABELS.es.send);
+    g.update({ thread: "old" });
+    await tick(5);
+    assert.equal(box.querySelector(".lm-list .lm-note").textContent, COMMENTS.es.unavailable, "an old worker's guestbook isn't shown as comments");
+    g.destroy();
+    box.remove();
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("moving to another page's thread leaves nothing of the last one behind", async () => {
+  const box = document.createElement("div");
+  document.body.append(box);
+  const g = createGuestbook(box, { demo: true, thread: "notes/a", lang: "en" });
+  await tick(5);
+  sign(box, "Sam", "On page a");
+  await tick(5);
+  assert.equal(box.querySelector(".lm-form").hidden, true, "thanked on page a");
+  box.querySelector("textarea").value = "half a draft";
+  g.update({ thread: "notes/b" });
+  assert.equal(box.querySelector(".lm-form").hidden, false, "page b has its form");
+  assert.equal(box.querySelector(".lm-sent").hidden, true);
+  assert.equal(box.querySelector("textarea").value, "");
+  assert.equal(box.querySelector("input[name=name]").value, "");
   g.destroy();
   box.remove();
 });

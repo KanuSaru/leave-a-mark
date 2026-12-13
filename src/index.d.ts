@@ -39,6 +39,8 @@ export interface GuestbookOptions {
   api?: string;
   /** Turnstile's site key (the public one). */
   siteKey?: string;
+  /** Comments on one page instead of the guestbook, e.g. "notes/my-note": letters, digits and . _ ~ : / - (up to 100). Default "" (the guestbook). */
+  thread?: string;
   /** "en" or "es". Default: the page's language, and it follows changes to it. */
   lang?: string | null;
   /** Replace any of the words. */
@@ -70,8 +72,10 @@ export declare const LIMITS: { name: number; website: number; message: number };
 export declare const SAMPLE: Entry[];
 
 export declare const LABELS: { en: Labels; es: Labels };
+/** The words that change when there's a thread. */
+export declare const COMMENTS: { en: Partial<Labels>; es: Partial<Labels> };
 export declare const LANGUAGES: readonly string[];
-export declare function labelsFor(lang?: string | null, overrides?: Partial<Labels> | null): Labels;
+export declare function labelsFor(lang?: string | null, overrides?: Partial<Labels> | null, thread?: string): Labels;
 export declare const CSS: string;
 
 export declare class LeaveAMarkElement extends HTMLElement {

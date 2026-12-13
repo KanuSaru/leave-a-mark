@@ -1,5 +1,6 @@
 // The guestbook's words, in English and Spanish. Any of them can be replaced with the
-// `labels` option. {n} is the number of characters typed, {max} the limit.
+// `labels` option. {n} is the number of characters typed, {max} the limit. With a thread
+// (comments on one page), the words in COMMENTS take over.
 
 export const LABELS = {
   en: {
@@ -46,10 +47,38 @@ export const LABELS = {
   },
 };
 
+export const COMMENTS = {
+  en: {
+    region: "Comments",
+    message: "Comment",
+    send: "Post",
+    sent: "Thanks! Your comment will show up here once it's been read.",
+    missing: "Write your name and a comment.",
+    tooMany: "That's a lot of comments for one hour. Try again later.",
+    messages: "Comments",
+    empty: "No comments yet. Be the first!",
+    unavailable: "The comments can't be loaded right now.",
+    soon: "Comments open soon.",
+  },
+  es: {
+    region: "Comentarios",
+    message: "Comentario",
+    send: "Comentar",
+    sent: "¡Gracias! Tu comentario aparecerá aquí cuando lo lean.",
+    missing: "Escribe tu nombre y un comentario.",
+    tooMany: "Son muchos comentarios en una hora. Inténtalo más tarde.",
+    messages: "Comentarios",
+    empty: "Aún no hay comentarios. ¡Sé el primero!",
+    unavailable: "Los comentarios no se pueden cargar ahora.",
+    soon: "Los comentarios abren pronto.",
+  },
+};
+
 export const LANGUAGES = Object.keys(LABELS);
 
-/** Words for a language ("es", "es-CO"…, anything else is English), with overrides on top. */
-export function labelsFor(lang, overrides) {
-  const base = LABELS[String(lang || "en").slice(0, 2).toLowerCase()] ?? LABELS.en;
-  return { ...base, ...(overrides || {}) };
+/** Words for a language ("es", "es-CO"…, anything else is English), for comments if there's a thread, with overrides on top. */
+export function labelsFor(lang, overrides, thread) {
+  const code = String(lang || "en").slice(0, 2).toLowerCase();
+  const l = code in LABELS ? code : "en";
+  return { ...LABELS[l], ...(thread ? COMMENTS[l] : {}), ...(overrides || {}) };
 }

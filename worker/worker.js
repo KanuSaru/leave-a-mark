@@ -2,6 +2,9 @@
 //
 //   GET  /entries          approved messages, newest first (public)
 //   POST /entries          sign the guestbook (checked by Turnstile, held for approval)
+//
+// Both take a thread (?thread=… to read, "thread" in the body to sign): the comments of one
+// page, e.g. "notes/my-note". No thread is the guestbook itself.
 //   GET  /admin            your private page to approve, delete or reply to messages (asks for the key once)
 //
 // Settings (see the README):
@@ -16,6 +19,8 @@
 //   ALERT_FROM         their sender, default "Guestbook <onboarding@resend.dev>" (optional)
 
 const LIMITS = { name: 40, website: 120, message: 600, perHour: 3 };
+// a thread's name: letters, digits and . _ ~ : / - only, so it reads plainly in alerts and the admin page
+const THREAD = /^[\w.~:/-]{0,100}$/;
 // wrong admin keys allowed from one visitor, and for how long they count
 const LOGIN = { tries: 5, minutes: 15 };
 // Turnstile's always-pass test secret, which answers for any site
@@ -150,24 +155,32 @@ function visitor(ip) {
   return groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
-// Your replies, one per message. Guestbooks set up before replies don't have the table, so
-// it's made the first time this worker needs it.
-const withReplies = new WeakSet();
-async function replyTable(env) {
-  if (withReplies.has(env.DB)) return;
+// Guestbooks set up before replies and threads don't have their table and column, so they're
+// made the first time this worker needs them.
+const upToDate = new WeakSet();
+async function upgrade(env) {
+  if (upToDate.has(env.DB)) return;
   await env.DB.prepare(
     "CREATE TABLE IF NOT EXISTS replies (entry_id INTEGER PRIMARY KEY, message TEXT NOT NULL, created_at TEXT NOT NULL)",
   ).run();
-  withReplies.add(env.DB);
+  try {
+    await env.DB.prepare("ALTER TABLE entries ADD COLUMN thread TEXT NOT NULL DEFAULT ''").run();
+  } catch (err) {
+    if (!/duplicate column/i.test(String(err?.message))) throw err;
+  }
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS entries_by_thread ON entries (thread, approved, created_at)").run();
+  upToDate.add(env.DB);
 }
 
-async function listEntries(env) {
-  await replyTable(env);
+async function listEntries(env, thread) {
+  await upgrade(env);
   const { results } = await env.DB.prepare(
     `SELECT e.id, e.name, e.website, e.message, e.created_at, r.message AS reply, r.created_at AS replied_at
      FROM entries e LEFT JOIN replies r ON r.entry_id = e.id
-     WHERE e.approved = 1 ORDER BY e.created_at DESC, e.id DESC LIMIT 300`,
-  ).all();
+     WHERE e.approved = 1 AND e.thread = ? ORDER BY e.created_at DESC, e.id DESC LIMIT 300`,
+  )
+    .bind(thread)
+    .all();
   return results.map((r) => ({
     id: r.id,
     name: r.name,
@@ -199,7 +212,7 @@ async function notify(env, entry, adminUrl, fetcher) {
           allowed_mentions: { parse: [] },
           embeds: [
             {
-              title: "New guestbook message",
+              title: entry.thread ? `New comment on ${entry.thread}` : "New guestbook message",
               url: adminUrl,
               description: entry.message.slice(0, 1500),
               fields: [
@@ -223,9 +236,9 @@ async function notify(env, entry, adminUrl, fetcher) {
         body: JSON.stringify({
           from: env.ALERT_FROM || "Guestbook <onboarding@resend.dev>",
           to: [env.ALERT_EMAIL],
-          subject: `${site}: new message from ${entry.name}`.slice(0, 150),
+          subject: `${site}: new ${entry.thread ? "comment" : "message"} from ${entry.name}`.slice(0, 150),
           text: [
-            `${entry.name} signed your guestbook.`,
+            entry.thread ? `${entry.name} commented on ${entry.thread}.` : `${entry.name} signed your guestbook.`,
             entry.website ? `Website: ${entry.website}` : "",
             "",
             entry.message,
@@ -257,11 +270,14 @@ async function sign(request, env, ctx, url, fetcher) {
   const name = cleanName(data.name);
   const message = clean(data.message, LIMITS.message);
   const website = cleanWebsite(data.website);
+  const thread = data.thread ?? "";
+  if (typeof thread !== "string" || !THREAD.test(thread)) return json({ ok: false, error: "bad-request" }, 400);
   if (!name || !message) return json({ ok: false, error: "missing" }, 400);
 
   const ip = request.headers.get("cf-connecting-ip") || "";
   if (!(await turnstileOk(data.token, ip, env, fetcher))) return json({ ok: false, error: "check-failed" }, 403);
 
+  await upgrade(env);
   const who = await fingerprint(ip, env.ADMIN_KEY || "guestbook");
   const since = new Date(Date.now() - 3600_000).toISOString();
   const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM entries WHERE ip_hash = ? AND created_at > ?")
@@ -270,12 +286,12 @@ async function sign(request, env, ctx, url, fetcher) {
   if ((recent?.n ?? 0) >= LIMITS.perHour) return json({ ok: false, error: "too-many" }, 429);
 
   const date = new Date().toISOString();
-  await env.DB.prepare("INSERT INTO entries (name, website, message, created_at, approved, ip_hash) VALUES (?, ?, ?, ?, 0, ?)")
-    .bind(name, website, message, date, who)
+  await env.DB.prepare("INSERT INTO entries (name, website, message, created_at, approved, ip_hash, thread) VALUES (?, ?, ?, ?, 0, ?, ?)")
+    .bind(name, website, message, date, who, thread)
     .run();
 
   // the alert goes out after the visitor already has their answer
-  const alert = notify(env, { name, website, message, date }, `${url.origin}/admin`, fetcher);
+  const alert = notify(env, { name, website, message, date, thread }, `${url.origin}/admin`, fetcher);
   if (ctx?.waitUntil) ctx.waitUntil(alert);
   else await alert;
 
@@ -345,7 +361,7 @@ function adminPage(env, pending, approved, notice) {
   const site = env.SITE_NAME || "Guestbook";
   const row = (e, actions) => `
     <li>
-      <p class="meta"><b>${esc(e.name)}</b>${e.website ? ` · <a href="${esc(e.website)}" rel="nofollow noopener noreferrer" target="_blank">${esc(e.website)}</a>` : ""} · ${esc(e.created_at.slice(0, 16).replace("T", " "))} UTC</p>
+      <p class="meta"><b>${esc(e.name)}</b>${e.website ? ` · <a href="${esc(e.website)}" rel="nofollow noopener noreferrer" target="_blank">${esc(e.website)}</a>` : ""} · ${esc(e.created_at.slice(0, 16).replace("T", " "))} UTC · ${e.thread ? `on <code>${esc(e.thread)}</code>` : "guestbook"}</p>
       <p class="msg">${esc(e.message)}</p>
       ${e.reply ? `<p class="reply"><b>Your reply</b>${esc(e.reply)}</p>` : ""}
       <form method="post"><input type="hidden" name="id" value="${e.id}">${actions}${e.reply ? `<button class="no" formaction="/admin/unreply">Remove reply</button>` : ""}</form>
@@ -406,7 +422,7 @@ async function admin(request, env, url) {
   }
 
   if (!(await signedIn(request, env))) return isPost ? new Response("Sign in first", { status: 401 }) : loginPage(env, "");
-  await replyTable(env); // delete and the lists use it, even before the first reply
+  await upgrade(env); // delete and the lists use them, even before the first reply or comment
 
   let notice = "";
   if (isPost) {
@@ -441,7 +457,7 @@ async function admin(request, env, url) {
   }
   const all = (approved) =>
     env.DB.prepare(
-      `SELECT e.id, e.name, e.website, e.message, e.created_at, r.message AS reply
+      `SELECT e.id, e.name, e.website, e.message, e.created_at, e.thread, r.message AS reply
        FROM entries e LEFT JOIN replies r ON r.entry_id = e.id
        WHERE e.approved = ? ORDER BY e.created_at DESC, e.id DESC LIMIT 500`,
     )
@@ -463,7 +479,10 @@ export default {
 
     try {
       if (url.pathname === "/entries" && request.method === "GET") {
-        return json({ entries: await listEntries(env) }, 200, { ...headers, "cache-control": "public, max-age=60" });
+        const thread = url.searchParams.get("thread") ?? "";
+        if (!THREAD.test(thread)) return json({ ok: false, error: "bad-request" }, 400, headers);
+        // the thread goes back with them, so a widget can tell this worker knows about threads
+        return json({ entries: await listEntries(env, thread), thread }, 200, { ...headers, "cache-control": "public, max-age=60" });
       }
       if (url.pathname === "/entries" && request.method === "POST") {
         if (!headers["access-control-allow-origin"]) return json({ ok: false, error: "origin" }, 403);

@@ -82,12 +82,14 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 
-const DEFAULTS = { api: "", siteKey: "", lang: null, labels: null, parts: "both", theme: "auto", demo: false, title: true, checkBox: null, onSigned: null };
+const DEFAULTS = { api: "", siteKey: "", thread: "", lang: null, labels: null, parts: "both", theme: "auto", demo: false, title: true, checkBox: null, onSigned: null };
 
 /**
- * Draws a guestbook inside `container` (an element or a shadow root).
+ * Draws a guestbook inside `container` (an element or a shadow root). With a `thread`, it's
+ * the comments of one page instead.
  *
  *   createGuestbook(box, { api: "https://guestbook.you.workers.dev", siteKey: "0x4AAA…" })
+ *   createGuestbook(box, { api: …, siteKey: …, thread: "notes/my-note" })
  *
  * Returns { update(options), reload(), destroy() }.
  */
@@ -109,7 +111,8 @@ export function createGuestbook(container, options = {}) {
   const api = () => String(opts.api || "").replace(/\/+$/, "");
   const lang = () =>
     opts.lang || (container.host ?? container).closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || "en";
-  const words = () => labelsFor(lang(), opts.labels);
+  const thread = () => String(opts.thread || "");
+  const words = () => labelsFor(lang(), opts.labels, thread());
   const wants = (part) => opts.parts === "both" || opts.parts === part;
   const open = () => opts.demo || Boolean(api() && opts.siteKey); // the form needs both
   const listOpen = () => opts.demo || Boolean(api()); // the messages only need the worker
@@ -259,9 +262,11 @@ export function createGuestbook(container, options = {}) {
     else if (!api()) entries = undefined;
     else {
       try {
-        const res = await fetch(`${api()}/entries`);
+        const res = await fetch(`${api()}/entries${thread() ? `?thread=${encodeURIComponent(thread())}` : ""}`);
         if (!res.ok) throw new Error(String(res.status));
         const data = await res.json();
+        // a worker from before threads ignores them and would answer with the guestbook
+        if (thread() && data.thread !== thread()) throw new Error("this worker has no threads");
         if (turn !== loads) return;
         entries = Array.isArray(data.entries) ? data.entries : [];
       } catch {
@@ -287,6 +292,7 @@ export function createGuestbook(container, options = {}) {
       message: f.message.value.trim(),
       company: f.trap.value,
       token,
+      ...(thread() && { thread: thread() }),
     };
     const fail = (label) => {
       state = "idle";
@@ -336,10 +342,18 @@ export function createGuestbook(container, options = {}) {
   return {
     /** Change any option. The messages are fetched again only if where they come from changed. */
     update(next = {}) {
-      const before = `${api()}|${opts.demo}|${wants("entries")}`;
+      const before = `${api()}|${thread()}|${opts.demo}|${wants("entries")}`;
+      const was = thread();
       opts = { ...opts, ...next };
+      // another page: nothing from the last one stays, not its comments, a draft or a "thanks"
+      if (thread() !== was) {
+        entries = undefined;
+        state = "idle";
+        error = "";
+        form.reset();
+      }
       render();
-      if (`${api()}|${opts.demo}|${wants("entries")}` !== before) load();
+      if (`${api()}|${thread()}|${opts.demo}|${wants("entries")}` !== before) load();
     },
     /** Fetch the messages again. */
     reload: load,

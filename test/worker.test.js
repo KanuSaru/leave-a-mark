@@ -268,3 +268,46 @@ test("replies: a guestbook set up before them gets the table on its own", async 
   const [entry] = (await (await call("/entries")).json()).entries;
   assert.equal(entry.reply, null);
 });
+
+test("threads: each page's comments stay apart from the guestbook and from each other", async () => {
+  const { call, sign, login, sent } = setup({ DISCORD_WEBHOOK: "https://discord.example/hook" });
+  await sign({ name: "Ana", message: "In the guestbook", token: "good-token" });
+  await sign({ name: "Sam", message: "On note a", token: "good-token", thread: "notes/a" }, "5.6.7.8");
+  await sign({ name: "Lu", message: "On note b", token: "good-token", thread: "notes/b" }, "9.8.7.6");
+  assert.equal(sent.at(-1).body.embeds[0].title, "New comment on notes/b", "the alert says where");
+  assert.equal(sent[0].body.embeds[0].title, "New guestbook message");
+
+  const cookie = await login();
+  const admin = await (await call("/admin", { headers: { cookie } })).text();
+  assert.match(admin, /on <code>notes\/a<\/code>/, "the admin page says which page a comment is on");
+  for (const id of ["1", "2", "3"]) {
+    const form = new FormData();
+    form.append("id", id);
+    await call("/admin/approve", { method: "POST", body: form, headers: { cookie, origin: "https://gb.example" } });
+  }
+  const read = async (q) => (await (await call(`/entries${q}`)).json()).entries.map((e) => e.message);
+  assert.deepEqual(await read(""), ["In the guestbook"]);
+  assert.deepEqual(await read("?thread=notes/a"), ["On note a"]);
+  assert.deepEqual(await read("?thread=notes%2Fb"), ["On note b"]);
+  assert.deepEqual(await read("?thread=notes/c"), []);
+  assert.equal((await (await call("/entries?thread=notes/a")).json()).thread, "notes/a", "the thread goes back with its comments");
+
+  assert.equal((await call("/entries?thread=<script>")).status, 400, "a thread is a plain name");
+  assert.equal((await call(`/entries?thread=${"a".repeat(101)}`)).status, 400, "and a short one");
+  assert.equal((await sign({ name: "Bo", message: "x", token: "good-token", thread: "a b" }, "1.1.1.1")).status, 400);
+  assert.equal((await sign({ name: "Bo", message: "x", token: "good-token", thread: ["notes/a"] }, "1.1.1.1")).status, 400);
+});
+
+test("threads: a guestbook set up before them gets the column on its own, and keeps its messages", async () => {
+  const { call, sign, login, sql } = setup();
+  sql.exec("DROP TABLE entries");
+  sql.exec("CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, website TEXT, message TEXT NOT NULL, created_at TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0, ip_hash TEXT)");
+  sql.exec("INSERT INTO entries (name, message, created_at, approved) VALUES ('Old', 'From before', '2026-01-01T00:00:00Z', 1)");
+  assert.deepEqual((await (await call("/entries")).json()).entries.map((e) => e.message), ["From before"]);
+  assert.equal((await sign({ name: "Sam", message: "New", token: "good-token", thread: "notes/a" })).status, 202);
+  const cookie = await login();
+  const form = new FormData();
+  form.append("id", "2");
+  await call("/admin/approve", { method: "POST", body: form, headers: { cookie, origin: "https://gb.example" } });
+  assert.deepEqual((await (await call("/entries?thread=notes/a")).json()).entries.map((e) => e.message), ["New"]);
+});
