@@ -25,7 +25,9 @@
       return null;
     }
   })();
-  let lang = stored === "es" || stored === "en" ? stored : /^es\b/i.test(navigator.language || "") ? "es" : "en";
+  // The choice made before, else the browser's first language that is Spanish or English, else English.
+  const browser = (navigator.languages?.length ? navigator.languages : [navigator.language || ""]).map((c) => c.slice(0, 2).toLowerCase());
+  let lang = stored === "es" || stored === "en" ? stored : browser.find((c) => c === "es" || c === "en") || "en";
 
   function setLang(next) {
     lang = next === "es" ? "es" : "en";
