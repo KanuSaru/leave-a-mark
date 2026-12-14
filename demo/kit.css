@@ -83,7 +83,12 @@ p { margin: 0; }
 .kit-swatches button { width: 1.75rem; height: 1.75rem; border: 1px solid var(--rule); cursor: pointer; padding: 0; }
 .kit-swatches button[aria-pressed="true"] { outline: 2px solid var(--bone); outline-offset: 2px; }
 .kit-preview { display: grid; gap: 1rem; min-width: 0; align-content: start; }
-@media (max-width: 51.99rem) { .kit-preview { order: -1; } }
+/* narrow: the result, then the controls, then the code, so a change shows near the control */
+@media (max-width: 51.99rem) {
+  .kit-preview { display: contents; }
+  .kit-preview > .kit-stage { order: -1; }
+  .kit-preview > .kit-code { order: 1; }
+}
 .kit-code, .kit-code pre { max-width: 100%; }
 .kit-preview .kit-stage { min-height: 20rem; transition: background 0.2s, color 0.2s; }
 
