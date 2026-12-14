@@ -6,7 +6,7 @@ name: demo
 on:
   push:
     branches: [main]
-    paths: [demo/**, dist/**, examples/**, .github/workflows/demo.yml]
+    paths: [demo/**, dist/**, examples/**, .github/workflows/demo.yml, .github/es-page.mjs]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +34,8 @@ jobs:
             echo "::error::a path in the demo still points outside it"
             exit 1
           fi
+      - name: Make the Spanish page, at /es/
+        run: node .github/es-page.mjs _site
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

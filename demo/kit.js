@@ -27,10 +27,50 @@
   })();
   // The choice made before, else the browser's first language that is Spanish or English, else English.
   const browser = (navigator.languages?.length ? navigator.languages : [navigator.language || ""]).map((c) => c.slice(0, 2).toLowerCase());
-  let lang = stored === "es" || stored === "en" ? stored : browser.find((c) => c === "es" || c === "en") || "en";
+  // ?lang= is a choice made on another page (the switch, or another demo's top bar): it wins, and
+  // is kept, then taken out of the address. It works even where the browser keeps nothing.
+  const params = new URLSearchParams(location.search);
+  const asked = params.get("lang");
+  if (asked === "es" || asked === "en") {
+    try {
+      localStorage.setItem(KEY, asked);
+    } catch {
+      /* private mode */
+    }
+    params.delete("lang");
+    history.replaceState(null, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
+  }
+  const wanted = asked === "es" || asked === "en" ? asked : stored === "es" || stored === "en" ? stored : browser.find((c) => c === "es" || c === "en") || "en";
+
+  // Each demo has an English page at / and a Spanish one at /es/ (made when it's deployed, by
+  // .github/es-page.mjs), named by its <link rel="alternate" hreflang> tags. A reader is taken to
+  // the page in their language, and the switch moves between the two. A copy run somewhere else
+  // (on your own machine, say) has only the one page, which switches in place.
+  const served = document.documentElement.lang === "es" ? "es" : "en";
+  const pageFor = (l) => {
+    const link = document.querySelector(`link[rel="alternate"][hreflang="${l}"]`);
+    if (!link) return null;
+    const url = new URL(link.href, location.href);
+    if (url.host !== location.host) return null;
+    url.search = location.search;
+    url.hash = location.hash;
+    return url;
+  };
+  const twoPages = !!pageFor(served === "es" ? "en" : "es");
+  // search engines read each page as it is, in its own language
+  const crawler = /googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|crawler|spider|slurp|lighthouse/i.test(navigator.userAgent);
+  let lang = twoPages ? served : wanted;
+  if (twoPages && wanted !== served && !crawler) location.replace(pageFor(wanted));
 
   function setLang(next) {
-    lang = next === "es" ? "es" : "en";
+    next = next === "es" ? "es" : "en";
+    if (twoPages && next !== served) {
+      const url = pageFor(next);
+      url.searchParams.set("lang", next); // the next page keeps it, even where nothing can be stored
+      location.assign(url);
+      return;
+    }
+    lang = next;
     document.documentElement.lang = lang;
     try {
       localStorage.setItem(KEY, lang);
@@ -94,6 +134,8 @@
     }
     onLang((l) => {
       for (const b of buttons) b.setAttribute("aria-pressed", String(b.lang === l));
+      // the other demos open in this language (a ?lang= they don't know yet is harmless)
+      nav.querySelectorAll("a").forEach((a, i) => (a.href = `${DEMOS[i][1]}?lang=${l}`));
       nav.setAttribute("aria-label", WORDS[l].demos);
       langs.setAttribute("aria-label", WORDS[l].language);
     });
