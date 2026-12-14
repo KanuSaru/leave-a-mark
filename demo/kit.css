@@ -112,7 +112,7 @@ p { margin: 0; }
 .kit-code .t { color: #b8c4ff; }
 .kit-code .a { color: var(--ash); }
 .kit-code .s { color: #d9c79a; }
-.kit-code .c { color: #6d6a63; }
+.kit-code .c { color: #8f8a80; }
 
 /* how it works, step by step */
 .kit-steps { display: grid; gap: 1px; background: var(--rule); border: 1px solid var(--rule); margin: 0; padding: 0; list-style: none; counter-reset: step; }
