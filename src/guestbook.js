@@ -9,13 +9,13 @@ export const LIMITS = { name: 40, website: 120, message: 600 };
 export const SAMPLE = [
   {
     id: 2,
-    name: "Ana",
+    name: "Kanu",
     website: "https://example.com/",
     message: "Love the site! Greetings from my little corner of the web.",
     date: "2026-11-01T18:00:00Z",
-    reply: { message: "Thank you, Ana! Yours is lovely too.", date: "2026-11-02T09:00:00Z" },
+    reply: { message: "Thank you, Kanu! Yours is lovely too.", date: "2026-11-02T09:00:00Z" },
   },
-  { id: 1, name: "Sam", website: "", message: "Hi from another tiny site :)", date: "2026-10-31T21:00:00Z" },
+  { id: 1, name: "Saru", website: "", message: "Hi from another tiny site :)", date: "2026-10-31T21:00:00Z" },
 ];
 
 /** A visitor's link, only if it is a real web address (never javascript: and friends). */
